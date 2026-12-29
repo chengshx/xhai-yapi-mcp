@@ -1,24 +1,25 @@
-# xhai-yapi-mcp v0.2.0 交付与 Mock 验证汇报
+# xhai-yapi-mcp v0.2.1 交付与验证汇报
 
 > 任务 1：设计示例平台接口文档 JSON 格式，并实现 Node 零依赖 MCP 服务 `xhai-yapi-mcp`（v0.1.0）。
 > 任务 2：按 YApi v1.12.0 源码契约完成客户端兼容性修复，并在本地 mock YApi 服务上完成验证（v0.1.1）。
 > 任务 3：在接口级新增可选 `frontend` 前端 TS 调用片段（service + types），渲染进 YApi `markdown`、diff 独立识别，校验/schema/示例/文档/测试/README 全部更新（v0.2.0）。
+> 任务 4（本次）：修复 YApi 预览页「备注」（`desc` HTML）与编辑页「备注」（`markdown`）不一致——`desc` 改为最终 `markdown` 的安全 HTML 渲染（`src/markdown-html.mjs`），`summary` 纳入 `markdown` 开头，diff 识别历史 `desc` 不一致并修正，版本升至 v0.2.1。
 
 ## 1. 交付物清单
 
 | 路径 | 说明 |
 | --- | --- |
-| `README.md` | 总说明：安全声明、v0.2.0（frontend）与 v0.1.1 更新、配置、策略矩阵、MCP 工具表、CLI 用法、格式指引、草稿契约、集成约定、YApi 契约核实、markdown/大小限制评估、Mock YApi 验证结果、限制、测试结果 |
-| `docs/PS_API_DOC_FORMAT.md` | 示例平台接口文档 JSON 格式中文规范（含 3.6 `frontend` 前端调用片段：字段/限制/渲染效果/示例；mock 约定、校验规则、YApi 映射、编写规则、最小示例） |
-| `docs/PENDING_FORMAT.md` | 待审核草稿文件契约（路径/ID/原子写、字段表、状态机、applyResult/lastApplyError、安全约束、UI 集成；changes 已含「前端 TS 片段变更」） |
+| `README.md` | 总说明：安全声明、v0.2.1（备注 desc/markdown）/v0.2.0（frontend）/v0.1.1 更新、配置、策略矩阵、MCP 工具表、CLI 用法、格式指引、草稿契约、集成约定、YApi 契约核实、markdown/大小限制评估、Mock 验证结果、限制、测试结果 |
+| `docs/PS_API_DOC_FORMAT.md` | 示例平台接口文档 JSON 格式中文规范（含 3.6 `frontend` 前端调用片段；summary 纳入 markdown、`desc`=HTML(markdown) 映射与安全渲染规则、diff 与历史接口修复说明；校验规则、编写规则、最小示例） |
+| `docs/PENDING_FORMAT.md` | 待审核草稿文件契约（路径/ID/原子写、字段表、状态机、applyResult/lastApplyError、安全约束、UI 集成；changes 含「前端 TS 片段变更」与「备注 HTML（desc）修正（与 markdown 不一致）」） |
 | `docs/REPORT.md` | 本汇报 |
 | `schema/ps-api-doc.schema.json` | JSON Schema（draft 2020-12），顶层 `oneOf` 支持 4 种输入形态；Interface 增加 `frontend`（`$defs.Frontend`，`anyOf` 至少 serviceCode/typesCode 之一） |
 | `examples/ps-api-doc.example.json` | 基于 mock 接口的 6 接口完整样例；第一个接口带 `frontend`（`mock-web` TS 服务函数 + `ApiResult<T>`/`DemoInfo` 类型定义），其余接口不带 |
 | `examples/ps-api-doc.minimal.json` | 最小可校验示例（无 `frontend`，说明可选与向后兼容） |
 | `bin/cli.mjs` | 入口：默认/`mcp` 启动 stdio MCP 服务，或执行 CLI 子命令 |
-| `src/*.mjs` | `config / errors / http / validate / convert / diff / yapi-client / pending / sync / tools / mcp-server / cli`（零第三方依赖，Node ≥ 18 ESM） |
-| `tests/` | 零依赖 `node:test` 测试 + mock YApi 1.12 HTTP 服务（9 个测试文件 + mock，共 85 个测试） |
-| `config.example.json` / `LICENSE` / `.gitignore` / `package.json` | 配置示例（无凭据）、MIT、忽略规则、`xhai-yapi-mcp@0.2.0` |
+| `src/*.mjs` | `config / errors / http / validate / convert / diff / yapi-client / pending / sync / tools / mcp-server / cli / markdown-html`（零第三方依赖，Node ≥ 18 ESM） |
+| `tests/` | 零依赖 `node:test` 测试 + mock YApi 1.12 HTTP 服务（10 个测试文件 + mock，共 99 个测试） |
+| `config.example.json` / `LICENSE` / `.gitignore` / `package.json` | 配置示例（无凭据）、MIT、忽略规则、`xhai-yapi-mcp@0.2.1` |
 
 仓库与文档中不含任何真实账号、Token、密码或内网凭据；示例地址统一使用 mock 地址 `http://yapi.mock.test:3000`。
 
@@ -96,9 +97,9 @@ node bin/cli.mjs --list-tools / --call <tool> ['<json>'] / --config <file> / --h
 ## 6. 测试结果（自动化，mock）
 
 - 命令：`npm test`（= `node --test tests/*.test.mjs`）、`npm run check:syntax`。
-- **结果（2026-12-29，Node.js ≥ 18）：85 个测试全部通过（85/85，0 失败）**；语法检查通过。
-- 分布：`config.test.mjs` 5、`validate.test.mjs` 13、`convert.test.mjs` 10、`pending.test.mjs` 5、`yapi-client.test.mjs` 12、`sync.test.mjs` 21、`cli.test.mjs` 9、`mcp.test.mjs` 8、`schema.test.mjs` 2。
-- 覆盖：文档校验合法/非法/边界、Java 类型/字典/嵌套/文件上传/分页、**frontend 校验（合法双片段/仅 service/仅 types/CRLF/长度边界/未知字段/结构错误/告警）**、YApi payload 转换、**frontend markdown 渲染（位置/围栏转义/仅一类/无 frontend 兼容/`splitFrontendSection`）**、pending 原子写与状态流转、preview 不写 YApi、apply 缺 confirm 拒绝、merge 更新/不删除人工接口/重复同步 unchanged、**frontend 幂等与「前端 TS 片段变更」diff 识别**、部分失败与重试、`40011` 双义（`服务器出错...` 不中止）与 `saved[].id` 回填、owner/requireReview/autoSync 策略矩阵、无凭据/token 无效/网络不可达降级与错误码、CLI 全部子命令与退出码、MCP 协议/工具列表/调用/参数错误、凭据不出现在任何输出/草稿/错误中。
+- **结果（2026-12-29，Node.js ≥ 18）：99 个测试全部通过（99/99，0 失败）**；语法检查通过。
+- 分布：`config.test.mjs` 5、`markdown-html.test.mjs` 9、`validate.test.mjs` 13、`convert.test.mjs` 12、`pending.test.mjs` 5、`yapi-client.test.mjs` 12、`sync.test.mjs` 24、`cli.test.mjs` 9、`mcp.test.mjs` 8、`schema.test.mjs` 2。
+- 覆盖：文档校验合法/非法/边界、Java 类型/字典/嵌套/文件上传/分页、**frontend 校验与渲染（位置/围栏转义/仅一类/无 frontend 兼容/`splitFrontendSection`）**、**Markdown→HTML 渲染器全部语法与安全转义/危险链接拦截/大代码块体积**、**summary 纳入 markdown 开头与去重、desc===renderMarkdownToHtml(markdown)**、**历史 desc=summary 接口修正、仅 desc 不一致时精确 diff、summary 变更不误报**、YApi payload 转换、pending 原子写与状态流转、preview 不写 YApi、apply 缺 confirm 拒绝、merge 更新/不删除人工接口/重复同步 unchanged、frontend 幂等与「前端 TS 片段变更」diff 识别、部分失败与重试、`40011` 双义（`服务器出错...` 不中止）与 `saved[].id` 回填、owner/requireReview/autoSync 策略矩阵、无凭据/token 无效/网络不可达降级与错误码、CLI 全部子命令与退出码、MCP 协议/工具列表/调用/参数错误、凭据不出现在任何输出/草稿/错误中。
 - 测试只访问本地 mock YApi 服务，未访问任何真实 YApi 服务，未携带任何真实凭据。
 
 ## 7. YApi 1.12 契约核实结论（源码 + mock 验证）
@@ -216,3 +217,29 @@ node bin/cli.mjs --list-tools / --call <tool> ['<json>'] / --config <file> / --h
 - 开发助手整理文档时：从 `mock-web` / `mock-app` 对应 `*.service.ts` 与 `domains/*.domain.ts` / `*.d.ts` 摘取该接口的 TS 服务函数与请求/响应类型（脱敏内网地址、token、人名），放入接口的 `frontend.serviceCode` / `frontend.typesCode`（可只填一类），建议同时填 `repo`/`serviceFile`/`typesFile`/`notes`；先 `validate` 再 `preview`。
 - 工作台 UI：审核页可直接展示 `pending.docs.interfaces[].frontend`（建议对代码做 TS 高亮）；`changes` 中的 `前端 TS 片段变更`（及 `新增`/`移除`）可作为“本接口前端调用片段有更新”的提示；YApi 页面展示位置在接口详情 markdown 的「前端调用片段（TypeScript）」小节（请求示例之后、备注之前）。
 - 注意：`frontend` 仅写入 `markdown`（YApi 无独立字段），若有人在 YApi 页面手工改写了该小节格式，下次 preview 可能将其识别为普通 markdown 变更；`toSwagger2` 导出不包含 frontend 片段；单条代码 ≤20000 字符，避免塞入整个文件；旧文档无需迁移。
+
+## 12. v0.2.1 备注 `desc`/`markdown` 一致性修复（2026-12-29）
+
+**根因（已按 YApi 1.12.0 源码核实）**
+
+- `client/containers/Project/Interface/InterfaceList/View.js`：预览页「备注」用 `dangerouslySetInnerHTML` 渲染 `curData.desc`（HTML）。
+- `InterfaceEditForm.js`：编辑页「备注」编辑器绑定 `state.markdown || state.desc`，保存时写 `desc = editor.getHtml()`、`markdown = editor.getMarkdown()`。
+- 旧版实现（≤ v0.2.0）：`buildYApiPayload` 把 `desc` 设为纯文本 `summary`、`markdown` 设为 `buildMarkdown` 全文，经 `/api/interface/save` 写入后，预览页备注只显示 summary（纯文本），编辑页备注显示完整 markdown（含摘要/基本信息/参数表格/响应/示例/错误码/frontend TS 片段），两者不一致。
+
+**修复实现（v0.2.1）**
+
+- 新增零依赖安全渲染器 `src/markdown-html.mjs` → `renderMarkdownToHtml(markdown)`（等价 YApi 编辑器 `editor.getHtml()`）：
+  - 支持标题 h1-h6、段落/换行（段落内换行 → `<br>`）、加粗（`**x**`/`__x__`）、斜体（`*x*`/`_x_`，避免误伤 `snake_case`）、删除线、行内代码（含反引号、HTML 转义）、链接（拒绝 `javascript:`/`vbscript:`/`data:`/`file:` 及空白混淆，属性值转义）、引用、有序/无序列表（含缩进嵌套）、围栏代码块（```` ```ts ````/`~~~`/长围栏 → `<pre><code class="language-ts">`，保留换行并转义）、GFM 表格（`\|` 转义、`:---`/`:---:`/`---:` 对齐、列补齐/截断）、水平线。
+  - 所有文本/代码/表格/链接属性中的 `& < > " '` 转义；原始 HTML 不透传执行（仅还原 markdown 表格中由本工具生成的显式 `<br>`）。
+  - 性能/体积线性：大代码块（30~45KB markdown）渲染后约 1.3~1.6 倍，无原始 `<script>`。
+- `src/convert.mjs#buildMarkdown()`：在正文最前（废弃提示之后）加入摘要行——`summary` 非空且未被 `description` 包含时写入 `**摘要：** <summary>`（多行折叠为空格）；若 `description` 已包含该摘要则不重复，保证 summary 信息不丢失且不重复。
+- `src/convert.mjs#buildYApiPayload()`：`desc = renderMarkdownToHtml(markdown)`，`markdown` 保持完整 Markdown 全文；移除旧 `desc = summary || description 首行` 逻辑。
+- `src/diff.mjs#compareInterface()`：移除旧「接口简述（desc）变更」比较；`desc` 作为派生字段处理——计算 `expectedOldDesc = renderMarkdownToHtml(detail.markdown)`，仅当旧接口 `desc` 与其旧 markdown 渲染不一致时追加 `备注 HTML（desc）修正（与 markdown 不一致）` 并触发 `update`。markdown 变化（含 summary 纳入）按原逻辑报告通用 markdown / 前端片段变更；旧 desc 一致时不会因派生变化误报；重复 preview 仍为 `unchanged`。
+- 历史接口（旧版同步，`desc` 为纯文本 summary）：重新 `preview → apply` 一次即可修复——apply 写入 HTML `desc` 与含摘要行的 `markdown`；若旧 markdown 缺摘要行会同时报告 markdown 变更；`merge` 模式仅更新该接口字段，不删除其他接口。
+- 体积评估：示例接口 markdown 3064 → desc 4540 字符、payload 约 12KB；接近上限的 frontend 片段 markdown 45362 → desc 68867 字符、整个 payload 约 160KB，远低于 YApi `/api/interface/save` 的 2MB JSON 请求体限制（`koa-body` `jsonLimit: '2mb'`；`desc`/`markdown` 均无单独长度校验，MongoDB BSON 16MB 上限）。
+
+**测试与验证**
+
+- `npm test` 99/99 通过；`npm run check:syntax` 通过（新增 `src/markdown-html.mjs` 语法检查）。
+- 新增 `tests/markdown-html.test.mjs` 9 个测试覆盖全部渲染语法、安全转义、危险链接、嵌套列表、表格、大代码块体积；`tests/convert.test.mjs` 新增 summary/desc 与大面积 frontend 体积测试；`tests/sync.test.mjs` 新增历史 desc 迁移、仅 desc 不一致精确 diff、summary 变更不误报测试；既有 frontend 精确 changes 断言保持通过。
+- 真实 YApi 1.12.0 验证与历史接口（84/87）修复建议见第 13 节。

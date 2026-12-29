@@ -464,6 +464,8 @@ node bin/cli.mjs project-info --json
 - **`import_data` 不在 apply 路径**：部署后如确认 `import_data(type=swagger)` 可用且希望切换，需自行调用 `toSwagger2` + `importData` 或二次封装（或使用 `YapiClient.importData`）；Swagger 导出不支持错误码/字典描述等全部示例平台文档细节（部分进入 description 或丢失）。
 - **响应详情截断**：`yapi_get_interface` 对 `desc`/`markdown`/`req_body_other`/`res_body` 超过 20000 字符的字段截断并标注 `truncated: true`。
 - **`projectId` 自动识别仅支持 token**：只配置 `YAPI_EMAIL`/`YAPI_PASSWORD` 时必须显式配置 `YAPI_PROJECT_ID`。
+- **备注 `desc`/`markdown`（v0.2.1）**：YApi 预览页备注渲染 `desc`（HTML）、编辑页备注绑定 `markdown`；本工具令 `desc = renderMarkdownToHtml(markdown)`、`markdown = 完整备注 Markdown`（含 `summary` 摘要行）。若之后在 YApi 页面手工编辑并保存备注，YApi 编辑器会按其自身格式重写 `desc`/`markdown`，下次 preview 会按文档重新同步（diff 以 markdown 为准，`desc` 不一致时报告 `备注 HTML（desc）修正（与 markdown 不一致）`）；旧版本同步的接口（`desc` 为纯文本 summary）重新 `preview → apply` 一次即可修复，无需手工改 YApi。
+- **HTML 渲染范围**：`renderMarkdownToHtml` 覆盖 `buildMarkdown` 输出与常见 Markdown 语法（见 README「v0.2.1 更新」），不追求完整 CommonMark/GFM 兼容（例如原始 HTML 透传、图片、任务列表、脚注、引用内嵌套列表等不支持；原始 HTML 一律转义）。`desc` 为派生 HTML，body/req/res 字段不受影响。
 - **待审核草稿状态依赖本地文件**：pending 目录被清理后无法 apply 旧草稿；`applied`/`rejected` 记录不自动清理（可人工归档/删除，非 MCP 能力）。
 - **验证范围（mock，v0.1.1 / v0.2.0）**：自动化测试与本地验证基于仓库内置 mock YApi 服务（`tests/mock-yapi-server.mjs`，`projectId=1` 的 mock 项目）完成 token/登录态、preview/apply、`good`/`merge`/幂等、只读查询、`frontend` diff/渲染与脱敏验证，**未访问真实 YApi**；详见「Mock YApi 验证结果」。尚未覆盖的场景（`import_data`、`40033` 无权限、LDAP/SSO、HTTPS 自签、并发 apply、大数据量）见上文「尚未覆盖的场景」。
 - **YApi markdown / 请求体大小**：`markdown` 无单独长度校验（受 MongoDB BSON 16MB 限制）；`/api/interface/save` JSON 请求体受 `koa-body` `jsonLimit: '2mb'` 限制；`frontend` 单接口上限约 46KB 字符，远低于 2MB 请求上限；整份文档输入仍受本工具 2MB 校验上限与 YApi 2MB 请求上限约束（大示例/描述/jsonSchema 需自行精简）。
@@ -475,18 +477,19 @@ npm test            # 等价于 node --test tests/*.test.mjs
 npm run check:syntax
 ```
 
-**测试结果（2026-12-29，Node.js ≥ 18）**：`85` 个测试全部通过（`85/85`，`0` 失败）；`npm run check:syntax` 通过。
+**测试结果（2026-12-29，Node.js ≥ 18）**：`99` 个测试全部通过（`99/99`，`0` 失败）；`npm run check:syntax` 通过。
 
 测试全部零依赖（`node:test` + `node:assert/strict`），使用本地 mock YApi HTTP 服务（[`tests/mock-yapi-server.mjs`](tests/mock-yapi-server.mjs)，按 YApi 1.12 源码契约模拟登录 Cookie、项目 token、`list_menu`/`getCatMenu`/`interface/get`、`add_cat`、`interface/save`（含 `handleHeaders`、`dataSync=good` 的 `mergeJsonSchema`、`removeAdditional` 白名单、新增返回 `data: []`、`is_json_schema` 空字符串 → `40011 服务器出错...`）、`/api/open/import_data`、`40011` 双义等错误分支）。自动化测试**仅访问本地 mock 服务，未访问真实 YApi、未携带任何真实凭据**：
 
 | 测试文件 | 覆盖内容 |
 | --- | --- |
 | `tests/config.test.mjs` | 默认值与平台差异（`YAPI_PENDING_DIR` win32/其它）、环境变量优先、snake/camel 配置文件、`--config` 显式文件错误、非法配置值中文错误、URL 凭据清理、`redactText`/`maskEmail`/`publicConfigSummary` 脱敏 |
+| `tests/markdown-html.test.mjs` | **Markdown→HTML 渲染器（9 个测试）**：标题 h1-h6、段落/换行、加粗/斜体/删除线/行内代码、链接与危险协议拦截/属性转义、引用、有序/无序/嵌套列表、围栏代码块（语言 class/长围栏/波浪线/转义/换行）、GFM 表格（对齐/`\|` 转义/补齐/截断）、水平线、原始 HTML 转义与字面 `<br>`、中文、空/边界输入、~45KB 大代码块体积 |
 | `tests/validate.test.mjs` | 完整示例与最小示例、单接口/数组/`{docs}` 包裹对象、Java 类型别名/枚举/字典/嵌套/文件上传/分页/默认头合并；**frontend 合法双片段/仅 service/仅 types/CRLF 规范化/长度上限/未知字段/结构错误/告警**；缺字段、非法 method/path、未知字段、重复接口、pathParams 不一致、响应包装规则、类型/枚举不匹配、嵌套深度/接口数上限、2MB 输入上限等错误分支 |
-| `tests/convert.test.mjs` | YApi payload 字段、示例平台包装/分页 `count`/无包装/自定义包装、JSON Schema 生成、`req_body_*`（json/form/file/text/xml，`is_json_schema` 为布尔 true/false）、markdown 生成与表格转义、**frontend 渲染位置/仅 service/仅 types/围栏转义/与备注顺序/无 frontend 兼容/`splitFrontendSection`**、`toSwagger2` |
+| `tests/convert.test.mjs` | YApi payload 字段、示例平台包装/分页 `count`/无包装/自定义包装、JSON Schema 生成、`req_body_*`（json/form/file/text/xml，`is_json_schema` 为布尔 true/false）、markdown 生成与表格转义、**frontend 渲染位置/仅 service/仅 types/围栏转义/与备注顺序/无 frontend 兼容/`splitFrontendSection`**、**summary 纳入 markdown 开头（去重/换行）、desc === renderMarkdownToHtml(markdown)、大 frontend 片段 desc/payload 体积**、`toSwagger2` |
 | `tests/pending.test.mjs` | ID 格式与路径安全（拒绝 `../` 等）、原子写与无残留临时文件、契约字段、读取/更新、状态过滤与排序、损坏文件容错、计数、`summarizePending` |
 | `tests/yapi-client.test.mjs` | token 认证、`projectId` 自动识别、登录 Cookie 与自动回退、登录失败分支、`40011`「服务器出错...」vs「请登录...」区分、网络失败/超时/响应过大/非 JSON、HTTP 错误与 errmsg 脱敏、`importData` 表单参数 |
-| `tests/sync.test.mjs` | 校验失败不联网；preview 生成草稿不写 YApi；apply 缺 confirm 拒绝；完整 preview→apply（分类创建/复用、6 个接口 payload 含 frontend、`saved[].id` 回填、不删除人工接口、无删除请求）；重复 apply 幂等；再次 preview 全部 unchanged；update diff/changes 与 `good`/`merge` 语义；`:id` 与 `{id}` 匹配保留原 path；**frontend 幂等/仅改、新增、移除 frontend 的 diff 标签/非 frontend markdown 变更不误报/组合变更**；部分失败/`40011` 服务器错误不中止/`40033` 中止/分类创建失败保持 pending 可重试；owner/requireReview/autoSync 策略矩阵；无凭据/token 无效/网络不可达降级；草稿状态流转（list/get/reject/apply 错误码）；dryRun；search/get/listCategories/projectInfo 与白名单裁剪；healthCheck/getStatus；`toSwagger2` + `importData` |
+| `tests/sync.test.mjs` | 校验失败不联网；preview 生成草稿不写 YApi；apply 缺 confirm 拒绝；完整 preview→apply（分类创建/复用、6 个接口 payload 含 frontend、`saved[].id` 回填、不删除人工接口、无删除请求）；重复 apply 幂等；再次 preview 全部 unchanged；update diff/changes 与 `good`/`merge` 语义；`:id` 与 `{id}` 匹配保留原 path；**frontend 幂等/仅改、新增、移除 frontend 的 diff 标签/非 frontend markdown 变更不误报/组合变更**；**旧版 desc=summary 纯文本接口迁移修复、仅 desc 不一致触发「备注 HTML（desc）修正」且不改 markdown、summary 变更不误报**；部分失败/`40011` 服务器错误不中止/`40033` 中止/分类创建失败保持 pending 可重试；owner/requireReview/autoSync 策略矩阵；无凭据/token 无效/网络不可达降级；草稿状态流转（list/get/reject/apply 错误码）；dryRun；search/get/listCategories/projectInfo 与白名单裁剪；healthCheck/getStatus；`toSwagger2` + `importData` |
 | `tests/cli.test.mjs` | `--help`/`--version`/`--list-tools`、`status`/`--check`/`health-check --check-auth`、`--config`、`validate`（含 frontend 透传）、`preview`、`apply`/`apply-pending`（缺 confirm/`--confirm`/`--dry-run`/幂等）、`list-pending`/`get-pending`/`reject-pending`、`search`/`get`/`list-categories`/`project-info`、`--json` 输出与退出码 0/1/2、`--call`、凭据不泄露 |
 | `tests/mcp.test.mjs` | 子进程 stdio JSON-RPC：`initialize`/通知/`ping`/协议错误（-32700/-32600/-32601）、`tools/list` 工具集合与 schema/annotations、12 个工具的调用与参数错误、`isError` 语义、pending 全流程（含 frontend 文档）、无凭据/网络不可达/配置错误/登录态场景、无参数默认启动、凭据不泄露、stdin 关闭正常退出 |
 | `tests/schema.test.mjs` | `schema/ps-api-doc.schema.json` 合法性、`$ref` 可解析、与校验器常量一致（含 `Frontend` 定义与长度上限）、示例字段与 schema 一致（含示例 frontend） |
@@ -499,7 +502,8 @@ src/config.mjs                配置加载（env > config file）、默认 pendi
 src/errors.mjs                统一错误类型
 src/http.mjs                  零依赖 HTTP 客户端（node:http/https、超时、大小上限、Cookie 解析、SKIP_SSL）
 src/validate.mjs              示例平台文档校验与规范化（手写校验器）
-src/convert.mjs               示例平台文档 → YApi /api/interface/save 字段、JSON Schema、Markdown、Swagger 2.0
+src/convert.mjs               示例平台文档 → YApi /api/interface/save 字段、JSON Schema、Markdown、HTML(desc)、Swagger 2.0
+src/markdown-html.mjs         零依赖安全 Markdown → HTML 渲染器（YApi desc，v0.2.1）
 src/diff.mjs                  与 YApi 已有接口 diff（create/update/unchanged + changes；good 合并比较）
 src/yapi-client.mjs           YApi 1.12 客户端（token / Cookie 双通道、各类开放 API）
 src/pending.mjs               待审核草稿文件读写（原子写、ID 安全、状态）
