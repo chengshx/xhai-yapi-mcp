@@ -1809,7 +1809,7 @@ test("healthCheck 与 getStatus：配置摘要、连通性、认证校验与脱�
   const status = getStatus(full);
   assert.equal(status.ok, true);
   assert.equal(status.tool, "xhai-yapi-mcp");
-  assert.equal(status.version, "0.2.0");
+  assert.equal(status.version, "0.2.1");
   assert.equal(status.formatVersion, "1.0");
   assert.equal(status.baseUrl, mock.origin);
   assert.equal(status.projectId, 1);

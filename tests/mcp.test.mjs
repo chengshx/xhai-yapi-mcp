@@ -222,7 +222,7 @@ test("MCP：initialize / notifications / ping / 协议层错误处理", async ()
   assert.equal(init.result.protocolVersion, "2025-03-26");
   assert.equal(init.result.capabilities.tools.listChanged, false);
   assert.equal(init.result.serverInfo.name, "xhai-yapi-mcp");
-  assert.equal(init.result.serverInfo.version, "0.2.0");
+  assert.equal(init.result.serverInfo.version, "0.2.1");
   assert.match(init.result.instructions, /yapi_preview_sync/);
   assert.match(init.result.instructions, /yapi_apply_sync/);
   assert.match(init.result.instructions, /先审后同步/);

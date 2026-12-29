@@ -81,7 +81,7 @@ export class YapiClient {
     const url = this.buildUrl(pathname, query);
     const headers = {
       Accept: "application/json",
-      "User-Agent": "xhai-yapi-mcp/0.2.0",
+      "User-Agent": "xhai-yapi-mcp/0.2.1",
     };
     const cookie = this.cookieHeader();
     if (cookie) headers.Cookie = cookie;

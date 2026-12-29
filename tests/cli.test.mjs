@@ -124,7 +124,7 @@ function pendingFilesText(dir) {
 test("CLI：--version / --help / --list-tools", async () => {
   const version = await runCli(["--version"], cleanEnv());
   assert.equal(version.status, 0);
-  assert.equal(version.stdout.trim(), "xhai-yapi-mcp 0.2.0");
+  assert.equal(version.stdout.trim(), "xhai-yapi-mcp 0.2.1");
 
   const help = await runCli(["--help"], cleanEnv());
   assert.equal(help.status, 0);
@@ -165,7 +165,7 @@ test("CLI：status 本地状态（无配置 / --json / 人类可读 / 配置文�
   assert.equal(r.status, 0);
   assert.equal(r.json.ok, true);
   assert.equal(r.json.tool, "xhai-yapi-mcp");
-  assert.equal(r.json.version, "0.2.0");
+  assert.equal(r.json.version, "0.2.1");
   assert.equal(r.json.formatVersion, "1.0");
   assert.equal(r.json.baseUrlConfigured, false);
   assert.equal(r.json.tokenConfigured, false);
@@ -176,7 +176,7 @@ test("CLI：status 本地状态（无配置 / --json / 人类可读 / 配置文�
 
   const human = await runCli(["status"], env);
   assert.equal(human.status, 0);
-  assert.match(human.stdout, /xhai-yapi-mcp v0\.2\.0/);
+  assert.match(human.stdout, /xhai-yapi-mcp v0\.2\.1/);
   assert.match(human.stdout, /YApi 地址：.*未配置/);
 
   // 默认配置目录下的坏 JSON 只提示不阻断

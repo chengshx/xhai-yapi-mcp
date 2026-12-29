@@ -27,7 +27,7 @@ function tmpDir(prefix = "xhai-yapi-cfg-") {
 
 test("config：默认值与平台差异（pendingDir / mergeMode / requireReview / owner）", () => {
   assert.equal(PKG_NAME, "xhai-yapi-mcp");
-  assert.equal(PKG_VERSION, "0.2.0");
+  assert.equal(PKG_VERSION, "0.2.1");
   assert.equal(FORMAT_VERSION, "1.0");
   assert.equal(DEFAULT_CATEGORY, "默认分类");
   assert.equal(DEFAULT_MERGE_MODE, "good");
