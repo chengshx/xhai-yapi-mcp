@@ -1,0 +1,27 @@
+{
+  "docVersion": "1.0",
+  "project": {
+    "name": "示例项目（Mock）",
+    "module": "mock-api-service"
+  },
+  "interfaces": [
+    {
+      "title": "获取示例区域基础信息",
+      "method": "POST",
+      "path": "/open/demoController/getDemoArea",
+      "summary": "根据示例区域编码获取示例区域基础信息（最小示例）",
+      "request": {
+        "query": [
+          { "name": "demoCode", "type": "string", "required": true, "description": "示例区域编码", "example": "demo-001" }
+        ]
+      },
+      "response": {
+        "example": {
+          "code": 200,
+          "msg": "请求成功",
+          "data": { "demoCode": "demo-001", "demoName": "示例园区" }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "base_url": "http://yapi.mock.test:3000",
+  "project_id": 1,
+  "token": "",
+  "email": "",
+  "password": "",
+  "auto_sync": false,
+  "require_review": true,
+  "owner": "owner",
+  "merge_mode": "good",
+  "pending_dir": "",
+  "timeout_ms": 15000,
+  "skip_ssl": false
+}

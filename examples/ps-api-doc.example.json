@@ -1,0 +1,680 @@
+{
+  "docVersion": "1.0",
+  "project": {
+    "name": "示例项目（Mock）",
+    "module": "mock-api-service",
+    "description": "示例平台对外 HTTP 接口文档样例。接口签名基于 mock-api-service 中的 mock Controller（DemoController、DemoAreaController）整理，地址、编码、姓名等均为 mock 占位数据。",
+    "owner": "程少"
+  },
+  "defaults": {
+    "category": "示例信息",
+    "status": "released",
+    "responseWrapper": "ps",
+    "author": "demo-user",
+    "tags": [
+      "示例-对外接口"
+    ],
+    "headers": []
+  },
+  "categories": [
+    {
+      "name": "示例信息",
+      "description": "示例信息接口（DemoController，/open/demoController）",
+      "order": 1
+    },
+    {
+      "name": "示例区域",
+      "description": "示例区域查询接口（DemoAreaController，/open/DemoArea）",
+      "order": 2
+    }
+  ],
+  "dictionaries": [
+    {
+      "name": "feedbackType",
+      "description": "反馈信息类型（示例字典，实际取值以服务端字典配置为准）",
+      "items": [
+        {
+          "value": "1",
+          "label": "功能建议",
+          "description": "功能使用建议"
+        },
+        {
+          "value": "2",
+          "label": "数据纠错",
+          "description": "示例数据有误"
+        },
+        {
+          "value": "3",
+          "label": "其他",
+          "description": "其他问题"
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "title": "获取示例区域基础信息",
+      "method": "POST",
+      "path": "/open/demoController/getDemoArea",
+      "category": "示例信息",
+      "summary": "根据示例区域编码获取示例区域基础信息（缓存）",
+      "description": "对应 `DemoController#getDemoArea(@RequestParam(\"demoCode\") String demoCode)`。\n\n- 接口位于 `/open/` 公开路径下，无需 `API_ACCESS_TOKEN`。\n- 服务端先读取 `Cache.Demo` 缓存，再调用 `demoService.getCacheDemoArea(demoCode)`。\n- 该接口为 `@PostMapping` + `@RequestParam`：参数放在 URL query 中（也兼容 `application/x-www-form-urlencoded` 表单体）。",
+      "status": "released",
+      "tags": [
+        "示例信息",
+        "示例区域"
+      ],
+      "author": "demo-user",
+      "operationId": "DemoController_getDemoArea",
+      "request": {
+        "query": [
+          {
+            "name": "demoCode",
+            "type": "string",
+            "required": true,
+            "description": "示例区域编码（为空时返回 FailResult：demoCode参数不能为空!）",
+            "example": "demo-001"
+          }
+        ],
+        "body": null
+      },
+      "response": {
+        "wrapper": "ps",
+        "isPage": false,
+        "successCode": 200,
+        "description": "成功时 `data` 为示例区域基础信息 JSON 对象（缓存中的 `JSONObject`，字段以实际缓存为准）。",
+        "data": {
+          "type": "object",
+          "description": "示例区域基础信息",
+          "children": [
+            {
+              "name": "demoCode",
+              "type": "string",
+              "required": true,
+              "description": "示例区域编码",
+              "example": "demo-001"
+            },
+            {
+              "name": "demoName",
+              "type": "string",
+              "required": true,
+              "description": "示例区域名称",
+              "example": "示例园区"
+            },
+            {
+              "name": "companyName",
+              "type": "string",
+              "description": "示例服务企业名称",
+              "example": "示例服务有限公司"
+            },
+            {
+              "name": "districtName",
+              "type": "string",
+              "description": "所属街道",
+              "example": "示例区域"
+            },
+            {
+              "name": "builderName",
+              "type": "string",
+              "description": "开发建设单位",
+              "example": "示例建设有限公司"
+            }
+          ]
+        },
+        "example": {
+          "code": 200,
+          "msg": "请求成功",
+          "data": {
+            "demoCode": "demo-001",
+            "demoName": "示例园区",
+            "companyName": "示例服务有限公司",
+            "districtName": "示例区域",
+            "builderName": "示例建设有限公司"
+          }
+        },
+        "errors": [
+          {
+            "code": 500,
+            "message": "demoCode参数不能为空!",
+            "description": "缺少 demoCode 参数时返回 FailResult"
+          },
+          {
+            "code": 500,
+            "message": "请求失败",
+            "description": "服务端异常由 GlobalExceptionHandler 统一包装为 FailResult"
+          }
+        ]
+      },
+      "frontend": {
+        "repo": "mock-web",
+        "serviceFile": "src/app/services/website-open/demo-controller-svr.service.ts",
+        "serviceCode": "import { Injectable } from '@angular/core';\nimport { HttpClient, HttpParams } from '@angular/common/http';\nimport { ApiResult, DemoInfo } from '../../domains/website-open/demo.domain';\n\n@Injectable({ providedIn: 'root' })\nexport class DemoControllerSvr {\n  private readonly baseUrl = '/apiservice/open/demoController/';\n\n  constructor(private httpClient: HttpClient) {}\n\n  /** 获取示例区域基础信息（POST + @RequestParam，参数走 query / 表单） */\n  getDemoArea(demoCode: string): Promise<ApiResult<DemoInfo>> {\n    const params = new HttpParams().append('demoCode', demoCode);\n    return this.httpClient\n      .post<ApiResult<DemoInfo>>(`${this.baseUrl}getDemoArea`, params)\n      .toPromise();\n  }\n}",
+        "typesFile": "src/app/domains/website-open/demo.domain.ts",
+        "typesCode": "/** 示例平台统一响应包装 */\nexport interface ApiResult<T> {\n  /** 返回码：200 成功，500 失败 */\n  code: number;\n  /** 返回消息 */\n  msg: string;\n  /** 业务数据 */\n  data: T;\n}\n\n/** 示例区域基础信息（与 /open/demoController/getDemoArea 响应 data 对应） */\nexport interface DemoInfo {\n  demoCode: string;\n  demoName: string;\n  companyName?: string;\n  districtName?: string;\n  builderName?: string;\n}",
+        "notes": "前端通过 /apiservice 代理访问 /open/demoController/getDemoArea；HttpParams 参数以 query 形式发送，与服务端 @RequestParam(\"demoCode\") 对应。"
+      }
+    },
+    {
+      "title": "获取园区下的明细信息",
+      "method": "POST",
+      "path": "/open/demoController/getDemoList",
+      "category": "示例信息",
+      "summary": "获取指定园区下的分户列表",
+      "description": "对应 `DemoController#getDemoList(@RequestParam(\"demoCode\") String demoCode)`。\n\n- 需要请求头 `X_SERVICE_TOKEN`（服务端通过 `HeaderUtils.getHeaderByKey` 读取开放平台标识 openId；为空时返回 `FailResult(\"openId参数不能为空!\")`）。\n- 返回 `demoService.getDemoList(demoCode, openId, token)` 的结果，类型为 `List<Dict>`。",
+      "status": "released",
+      "tags": [
+        "示例信息",
+        "明细信息"
+      ],
+      "author": "demo-user",
+      "request": {
+        "headers": [
+          {
+            "name": "X_SERVICE_TOKEN",
+            "type": "string",
+            "required": true,
+            "description": "开放平台标识（openId），由投票/示例服务分配；为空时返回 FailResult",
+            "example": "demo-service-token"
+          }
+        ],
+        "query": [
+          {
+            "name": "demoCode",
+            "type": "string",
+            "required": true,
+            "description": "示例区域编码",
+            "example": "demo-001"
+          }
+        ]
+      },
+      "response": {
+        "wrapper": "ps",
+        "successCode": 200,
+        "data": {
+          "type": "array",
+          "description": "明细信息列表（List<Dict>）",
+          "items": {
+            "type": "object",
+            "children": [
+              {
+                "name": "demoItemCode",
+                "type": "string",
+                "required": true,
+                "description": "分户编码",
+                "example": "demo-001-0101"
+              },
+              {
+                "name": "itemAddress",
+                "type": "string",
+                "description": "地址",
+                "example": "示例园区 1 栋 1 单元 101"
+              },
+              {
+                "name": "itemArea",
+                "type": "number",
+                "description": "面积（平方米）",
+                "example": 89.5
+              },
+              {
+                "name": "userName",
+                "type": "string",
+                "description": "用户姓名（脱敏/按权限返回）",
+                "example": "张**"
+              }
+            ]
+          }
+        },
+        "example": {
+          "code": 200,
+          "msg": "请求成功",
+          "data": [
+            {
+              "demoItemCode": "demo-001-0101",
+              "itemAddress": "示例园区 1 栋 1 单元 101",
+              "itemArea": 89.5,
+              "userName": "张**"
+            }
+          ]
+        },
+        "errors": [
+          {
+            "code": 500,
+            "message": "openId参数不能为空!",
+            "description": "请求头 X_SERVICE_TOKEN 为空"
+          },
+          {
+            "code": 500,
+            "message": "demoCode参数不能为空!",
+            "description": "缺少 demoCode 参数"
+          }
+        ]
+      }
+    },
+    {
+      "title": "查询反馈信息记录",
+      "method": "POST",
+      "path": "/open/demoController/queryFeedback",
+      "category": "示例信息",
+      "summary": "按园区查询已提交的反馈信息记录",
+      "description": "对应 `DemoController#queryFeedback(@RequestParam(\"demoCode\") String demoCode)`。\n\n- 需要请求头 `X_SERVICE_TOKEN`。\n- `demoCode` 为空时通过 `AssertUtils.ThrowArgNullException` 抛出参数异常，由全局异常处理包装为 `{ code: 500, msg, data }`。",
+      "status": "released",
+      "tags": [
+        "示例信息",
+        "反馈信息"
+      ],
+      "author": "demo-user",
+      "request": {
+        "headers": [
+          {
+            "name": "X_SERVICE_TOKEN",
+            "type": "string",
+            "required": true,
+            "description": "开放平台标识（openId）",
+            "example": "demo-service-token"
+          }
+        ],
+        "query": [
+          {
+            "name": "demoCode",
+            "type": "string",
+            "required": true,
+            "description": "示例区域编码（示例区域编码不能为空）",
+            "example": "demo-001"
+          }
+        ]
+      },
+      "response": {
+        "wrapper": "ps",
+        "data": {
+          "type": "array",
+          "description": "反馈信息记录列表（List<Dict>）",
+          "items": {
+            "type": "object",
+            "children": [
+              {
+                "name": "moduleName",
+                "type": "string",
+                "description": "功能模块",
+                "example": "demo"
+              },
+              {
+                "name": "feedbackType",
+                "type": "string",
+                "description": "问题类型，取值见字典 feedbackType",
+                "dictionary": "feedbackType"
+              },
+              {
+                "name": "feedbackContent",
+                "type": "string",
+                "description": "问题内容",
+                "example": "示例内容与记录不一致"
+              },
+              {
+                "name": "fileId",
+                "type": "string",
+                "description": "附件 ID（来自 uploadFiles 接口）",
+                "example": "att-20260101-0001"
+              },
+              {
+                "name": "createTime",
+                "type": "string",
+                "format": "date-time",
+                "description": "提交时间",
+                "example": "2026-01-01T10:00:00"
+              }
+            ]
+          }
+        },
+        "example": {
+          "code": 200,
+          "msg": "请求成功",
+          "data": [
+            {
+              "moduleName": "demo",
+              "feedbackType": "2",
+              "feedbackContent": "示例内容与记录不一致",
+              "fileId": "att-20260101-0001",
+              "createTime": "2026-01-01T10:00:00"
+            }
+          ]
+        },
+        "errors": [
+          {
+            "code": 500,
+            "message": "openId参数不能为空!",
+            "description": "请求头 X_SERVICE_TOKEN 为空"
+          },
+          {
+            "code": 500,
+            "message": "示例区域编码不能为空",
+            "description": "demoCode 为空"
+          }
+        ]
+      }
+    },
+    {
+      "title": "新增反馈信息信息",
+      "method": "POST",
+      "path": "/open/demoController/addFeedback",
+      "category": "示例信息",
+      "summary": "提交一条反馈信息（JSON 请求体）",
+      "description": "对应 `DemoController#addFeedback(@RequestBody JSONObject problemFeedback)`。\n\n- 需要请求头 `X_SERVICE_TOKEN`，请求体为 JSON。\n- 服务端依次校验 `moduleName`、`feedbackType`、`feedbackContent`、`fileId`，为空时抛出 `BizException`（由全局异常处理返回 `code=500`）。\n- 注意：源码直接调用 `problemFeedback.get(\"xxx\").toString()`，四个字段都必须传非空字符串，不要省略或传 `null`，否则会触发空指针并被包装为 500。\n- `fileId` 需先调用 `/open/demoController/uploadFiles` 上传文件获取。",
+      "status": "released",
+      "tags": [
+        "示例信息",
+        "反馈信息"
+      ],
+      "author": "demo-user",
+      "request": {
+        "headers": [
+          {
+            "name": "X_SERVICE_TOKEN",
+            "type": "string",
+            "required": true,
+            "description": "开放平台标识（openId）",
+            "example": "demo-service-token"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "required": true,
+          "description": "反馈信息 JSON 对象（`com.alibaba.fastjson.JSONObject` 或 `cn.hutool.json.JSONObject` 反序列化后的字段）。",
+          "fields": [
+            {
+              "name": "moduleName",
+              "type": "string",
+              "required": true,
+              "description": "功能模块；为空时服务端提示“请选择功能模块”",
+              "example": "demo"
+            },
+            {
+              "name": "feedbackType",
+              "type": "string",
+              "required": true,
+              "dictionary": "feedbackType",
+              "description": "问题类型；为空时服务端提示“请选择问题类型”",
+              "example": "2"
+            },
+            {
+              "name": "feedbackContent",
+              "type": "string",
+              "required": true,
+              "description": "问题内容；为空时服务端提示“请输入问题内容”",
+              "example": "示例内容与记录不一致，请核实"
+            },
+            {
+              "name": "fileId",
+              "type": "string",
+              "required": true,
+              "description": "附件 ID（先调用 uploadFiles 上传，返回的附件对象 id）；为空时服务端提示“请上传图片”",
+              "example": "att-20260101-0001"
+            }
+          ],
+          "example": {
+            "moduleName": "demo",
+            "feedbackType": "2",
+            "feedbackContent": "示例内容与记录不一致，请核实",
+            "fileId": "att-20260101-0001"
+          }
+        }
+      },
+      "response": {
+        "wrapper": "ps",
+        "successCode": 200,
+        "description": "成功时 `data` 为 `null`，仅返回成功码与消息。",
+        "example": {
+          "code": 200,
+          "msg": "请求成功",
+          "data": null
+        },
+        "errors": [
+          {
+            "code": 500,
+            "message": "openId参数不能为空!",
+            "description": "请求头 X_SERVICE_TOKEN 为空"
+          },
+          {
+            "code": 500,
+            "message": "请选择功能模块",
+            "description": "moduleName 为空"
+          },
+          {
+            "code": 500,
+            "message": "请选择问题类型",
+            "description": "feedbackType 为空"
+          },
+          {
+            "code": 500,
+            "message": "请输入问题内容",
+            "description": "feedbackContent 为空"
+          },
+          {
+            "code": 500,
+            "message": "请上传图片",
+            "description": "fileId 为空"
+          }
+        ]
+      }
+    },
+    {
+      "title": "上传反馈信息附件",
+      "method": "POST",
+      "path": "/open/demoController/uploadFiles",
+      "category": "示例信息",
+      "summary": "上传文件到文件服务器并返回附件对象（multipart/form-data）",
+      "description": "对应 `DemoController#uploadFiles(@RequestParam(\"multipartFile\") MultipartFile multipartFile)`。\n\n- 表单字段名固定为 `multipartFile`，请求类型 `multipart/form-data`。\n- 需要请求头 `X_SERVICE_TOKEN`。\n- 服务端将 `MultipartFile` 转为 `MemoryFile` 后调用 `accessoryMgeSvr.add` 保存，并返回 `Accessory` 附件对象。",
+      "status": "released",
+      "tags": [
+        "示例信息",
+        "文件上传"
+      ],
+      "author": "demo-user",
+      "request": {
+        "headers": [
+          {
+            "name": "X_SERVICE_TOKEN",
+            "type": "string",
+            "required": true,
+            "description": "开放平台标识（openId）",
+            "example": "demo-service-token"
+          }
+        ],
+        "body": {
+          "contentType": "multipart/form-data",
+          "required": true,
+          "description": "文件上传表单（`@RequestParam(\"multipartFile\") MultipartFile`）。",
+          "fields": [
+            {
+              "name": "multipartFile",
+              "type": "file",
+              "required": true,
+              "description": "上传的文件（图片/附件）；表单字段名必须是 multipartFile",
+              "example": "feedback.png"
+            }
+          ],
+          "example": "（multipart/form-data 表单：multipartFile=@feedback.png）"
+        }
+      },
+      "response": {
+        "wrapper": "ps",
+        "successCode": 200,
+        "description": "成功时 `data` 为 `demo.accessory.domain.Accessory` 附件对象；其中 `id` 作为 `addFeedback` 的 `fileId` 使用。附件对象字段以实际返回为准，下表列出常用字段。",
+        "data": {
+          "type": "object",
+          "description": "Accessory 附件对象",
+          "children": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true,
+              "description": "附件 ID（用于 addFeedback.fileId）",
+              "example": "att-20260101-0001"
+            },
+            {
+              "name": "fileName",
+              "type": "string",
+              "description": "文件名",
+              "example": "feedback.png"
+            },
+            {
+              "name": "fileSize",
+              "type": "integer",
+              "description": "文件大小（字节，若返回）",
+              "example": 20480
+            },
+            {
+              "name": "url",
+              "type": "string",
+              "description": "文件访问地址（若返回）",
+              "example": "/accessory/preview/att-20260101-0001"
+            }
+          ]
+        },
+        "example": {
+          "code": 200,
+          "msg": "请求成功",
+          "data": {
+            "id": "att-20260101-0001",
+            "fileName": "feedback.png",
+            "fileSize": 20480,
+            "url": "/accessory/preview/att-20260101-0001"
+          }
+        },
+        "errors": [
+          {
+            "code": 500,
+            "message": "openId参数不能为空!",
+            "description": "请求头 X_SERVICE_TOKEN 为空"
+          },
+          {
+            "code": 500,
+            "message": "请求失败",
+            "description": "文件为空或保存异常（全局异常处理）"
+          }
+        ]
+      }
+    },
+    {
+      "title": "示例数据查询（分页）",
+      "method": "GET",
+      "path": "/open/DemoArea/getProfessionalDemoArea",
+      "category": "示例区域",
+      "summary": "按园区名称、示例企业、建设单位分页查询示例数据",
+      "description": "对应 `DemoAreaController#getProfessionalDemoArea(String demoName, String companyName, String builderName, @RequestParam(defaultValue = \"0\") int offset, @RequestParam(defaultValue = \"9999999\") int limit)`。\n\n- 源码使用 `@RequestMapping(value = \"/getProfessionalDemoArea\", produces = \"application/json\")` 未限制 HTTP 方法，GET / POST 均可；本条目按 GET 登记。\n- 返回 `new PageResult(list.getTotalCount(), array)`：`PageResult` 继承 `ApiResult`，因此响应结构为 `{ code, msg, data, count }`，`count` 为总条数（注意不是 `data.total`）。\n- `offset` 语义为页码：源码在 `offset > 0` 时计算 `(offset - 1) * limit`，所以第一页传 `offset=1` 或 `0`。\n- 与 `DemoController` 不同，本接口是 `@Controller` + `@ResponseBody`，不是 `@RestController`。",
+      "status": "released",
+      "tags": [
+        "示例区域",
+        "分页查询"
+      ],
+      "author": "demo-user",
+      "request": {
+        "query": [
+          {
+            "name": "demoName",
+            "type": "string",
+            "required": false,
+            "description": "示例区域名称（服务端做 % 模糊匹配）",
+            "example": "示例"
+          },
+          {
+            "name": "companyName",
+            "type": "string",
+            "required": false,
+            "description": "示例企业名称",
+            "example": "示例服务有限公司"
+          },
+          {
+            "name": "builderName",
+            "type": "string",
+            "required": false,
+            "description": "开发建设单位",
+            "example": "示例建设有限公司"
+          },
+          {
+            "name": "offset",
+            "type": "integer",
+            "required": false,
+            "default": 0,
+            "description": "页码（从 1 开始；offset > 0 时服务端按 (offset - 1) * limit 计算偏移）",
+            "example": 1
+          },
+          {
+            "name": "limit",
+            "type": "integer",
+            "required": false,
+            "default": 9999999,
+            "description": "每页条数（默认 9999999，即不分页返回全部）",
+            "example": 20
+          }
+        ]
+      },
+      "response": {
+        "wrapper": "ps",
+        "isPage": true,
+        "successCode": 200,
+        "description": "分页响应：`PageResult` 在 `ApiResult` 基础上多一个顶层 `count` 字段（总条数）。",
+        "data": {
+          "type": "array",
+          "description": "示例数据列表",
+          "items": {
+            "type": "object",
+            "children": [
+              {
+                "name": "demoName",
+                "type": "string",
+                "required": true,
+                "description": "示例区域名称",
+                "example": "示例园区"
+              },
+              {
+                "name": "companyName",
+                "type": "string",
+                "description": "示例企业名称",
+                "example": "示例服务有限公司"
+              },
+              {
+                "name": "builderName",
+                "type": "string",
+                "description": "开发建设单位",
+                "example": "示例建设有限公司"
+              },
+              {
+                "name": "managerName",
+                "type": "string",
+                "description": "项目经理名称（原字段名 managerName）",
+                "example": "李**"
+              },
+              {
+                "name": "districtName",
+                "type": "string",
+                "description": "所属街道",
+                "example": "示例区域"
+              }
+            ]
+          }
+        },
+        "example": {
+          "code": 200,
+          "msg": "请求成功",
+          "data": [
+            {
+              "demoName": "示例园区",
+              "companyName": "示例服务有限公司",
+              "builderName": "示例建设有限公司",
+              "managerName": "李**",
+              "districtName": "示例区域"
+            }
+          ],
+          "count": 1
+        },
+        "errors": [
+          {
+            "code": 500,
+            "message": "请求失败",
+            "description": "查询异常时由异常处理返回 FailResult"
+          }
+        ]
+      }
+    }
+  ]
+}

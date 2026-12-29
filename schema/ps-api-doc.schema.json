@@ -1,0 +1,453 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xhai.local/schemas/ps-api-doc.schema.json",
+  "title": "示例平台接口文档 JSON（xhai-yapi-mcp 格式 v1.0）",
+  "description": "示例平台（Mock）接口文档 JSON 格式。支持四种顶层形态：完整文档对象、单个接口对象、接口数组、{ docs: [...] } 包裹对象（oneOf）。本文件是规范参考；xhai-yapi-mcp 内置零依赖手写校验器（src/validate.mjs）与之对应，并额外负责 Java 类型别名映射、path 中 :id → {id} 规范化、分类/路径参数自动补全等。详细规则见 docs/PS_API_DOC_FORMAT.md。",
+  "oneOf": [
+    { "$ref": "#/$defs/Document" },
+    { "$ref": "#/$defs/Interface" },
+    {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/Interface" },
+      "description": "接口数组（每个元素是一个接口对象）"
+    },
+    { "$ref": "#/$defs/WrappedDocs" }
+  ],
+  "$defs": {
+    "Document": {
+      "type": "object",
+      "description": "完整文档对象",
+      "required": ["interfaces"],
+      "properties": {
+        "docVersion": {
+          "const": "1.0",
+          "description": "文档格式版本，当前仅支持 \"1.0\"；省略时按 1.0 处理"
+        },
+        "description": { "type": "string", "description": "文档整体说明（可选）" },
+        "project": { "$ref": "#/$defs/Project" },
+        "defaults": { "$ref": "#/$defs/Defaults" },
+        "categories": {
+          "type": "array",
+          "maxItems": 200,
+          "description": "分类定义；接口引用了但未在此声明的分类会被自动补全（警告）",
+          "items": { "$ref": "#/$defs/Category" }
+        },
+        "dictionaries": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "命名枚举字典，字段可通过 dictionary 引用（展开为 enum + enumDescriptions）",
+          "items": { "$ref": "#/$defs/Dictionary" }
+        },
+        "interfaces": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/Interface" }
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "WrappedDocs": {
+      "type": "object",
+      "description": "包裹对象：{ docs: [接口或文档, ...] }",
+      "required": ["docs"],
+      "properties": {
+        "docVersion": { "const": "1.0" },
+        "project": { "$ref": "#/$defs/Project" },
+        "defaults": { "$ref": "#/$defs/Defaults" },
+        "categories": { "type": "array", "items": { "$ref": "#/$defs/Category" } },
+        "dictionaries": { "type": "array", "items": { "$ref": "#/$defs/Dictionary" } },
+        "docs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/Interface" },
+              { "$ref": "#/$defs/Document" }
+            ]
+          }
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Project": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "项目名称，如：示例项目（Mock）" },
+        "module": { "type": "string", "description": "所属模块/微服务，如：mock-api-service" },
+        "description": { "type": "string" },
+        "baseUrl": { "type": "string", "description": "说明用基址（不参与实际请求）" },
+        "owner": { "type": "string", "description": "项目负责人（流程说明用）" }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Defaults": {
+      "type": "object",
+      "description": "文档级默认值",
+      "properties": {
+        "category": { "type": "string", "minLength": 1, "maxLength": 100, "description": "接口未写 category 时的默认分类，默认“默认分类”" },
+        "status": { "$ref": "#/$defs/Status", "description": "接口未写 status 时的默认状态，默认 developing" },
+        "responseWrapper": { "$ref": "#/$defs/ResponseWrapper", "description": "接口未写 response.wrapper 时的默认包装，默认 ps" },
+        "headers": {
+          "type": "array",
+          "description": "默认请求头（会合并到每个接口，同名请求头以接口自身定义为准）",
+          "items": { "$ref": "#/$defs/Field" }
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "description": "默认标签（与接口 tags 合并去重）"
+        },
+        "author": { "type": "string", "maxLength": 100, "description": "默认作者" }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Category": {
+      "description": "分类定义（也可简写为分类名字符串）",
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 100 },
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "description": { "type": "string" },
+            "desc": { "type": "string", "description": "description 的别名（兼容 YApi 的 desc 字段）" },
+            "order": { "type": "integer", "description": "分类排序（默认按声明顺序）" }
+          },
+          "patternProperties": { "^x-": {} },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Dictionary": {
+      "type": "object",
+      "description": "命名枚举字典",
+      "required": ["name", "items"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "required": ["value"],
+            "properties": {
+              "value": { "type": ["string", "number", "boolean"] },
+              "label": { "type": "string", "description": "枚举中文名" },
+              "description": { "type": "string", "description": "枚举补充说明" }
+            },
+            "patternProperties": { "^x-": {} },
+            "additionalProperties": false
+          }
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Status": {
+      "type": "string",
+      "enum": ["designing", "developing", "testing", "released", "deprecated"],
+      "description": "接口状态：designing 设计中 / developing 开发中 / testing 测试中 / released 已发布 / deprecated 已废弃。YApi 映射：released→done，其余→undone；deprecated 会在 markdown 顶部标注。"
+    },
+    "ResponseWrapper": {
+      "type": "string",
+      "enum": ["ps", "none", "custom"],
+      "description": "响应包装：ps=示例平台统一 {code,msg,data}（分页时带 count）；none=无包装；custom=自定义根字段（用 response.fields 描述）"
+    },
+    "Interface": {
+      "type": "object",
+      "description": "单个接口定义",
+      "required": ["title", "method", "path"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "description": "接口标题（对应 YApi title）" },
+        "method": {
+          "type": "string",
+          "enum": ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
+          "description": "HTTP 方法（手写校验器会把小写规范化为大写）"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/[A-Za-z0-9_\\-/:.!{}]*$",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "接口路径，以 / 开头；不含查询串；路径参数写 {id}（:id 会被规范化为 {id}）；仅允许字母、数字及 - _ / : . ! { } ="
+        },
+        "operationId": { "type": "string", "minLength": 1, "maxLength": 100, "description": "可选唯一标识（同一文档内唯一）" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100, "description": "所属分类名，不存在时同步会自动创建" },
+        "summary": { "type": "string", "maxLength": 200, "description": "简短描述（对应 YApi desc）" },
+        "description": { "type": "string", "maxLength": 100000, "description": "详细描述，支持 Markdown（对应 YApi markdown）" },
+        "notes": { "type": "string", "maxLength": 20000, "description": "备注（追加到 markdown 的“备注”章节）" },
+        "status": { "$ref": "#/$defs/Status" },
+        "deprecated": { "type": "boolean", "description": "是否废弃；为 true 时规范化为 status=deprecated" },
+        "tags": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 50 },
+          "description": "标签（对应 YApi tag）"
+        },
+        "author": { "type": "string", "maxLength": 100, "description": "接口作者/整理人" },
+        "request": { "$ref": "#/$defs/Request" },
+        "response": { "$ref": "#/$defs/Response" },
+        "frontend": { "$ref": "#/$defs/Frontend" }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Frontend": {
+      "type": "object",
+      "description": "前端调用片段（可选）：对应前端仓库的 TS 接口服务函数与请求/响应类型定义。至少提供 serviceCode 或 typesCode 之一；渲染到 YApi 接口 markdown 的「### 前端调用片段（TypeScript）」小节（位于请求示例之后、备注之前）。",
+      "anyOf": [{ "required": ["serviceCode"] }, { "required": ["typesCode"] }],
+      "properties": {
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "前端仓库名（可选），如 mock-web、mock-app"
+        },
+        "serviceFile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "接口服务函数所在文件路径（可选），如 src/app/services/website-open/demo-controller-svr.service.ts"
+        },
+        "serviceCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "TS 接口服务函数代码片段（与 typesCode 至少提供其一；CRLF 规范化为 LF、去尾部空白，保留行首缩进）"
+        },
+        "typesFile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "TS 请求/响应类型定义文件路径（可选）"
+        },
+        "typesCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "TS 请求/响应类型定义代码片段（与 serviceCode 至少提供其一）"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000,
+          "description": "前端调用说明/注意事项（可选）"
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Request": {
+      "type": "object",
+      "properties": {
+        "headers": {
+          "type": "array",
+          "maxItems": 300,
+          "items": { "$ref": "#/$defs/Field" },
+          "description": "请求头列表（name 仅允许字母/数字/下划线/短横线）"
+        },
+        "query": {
+          "type": "array",
+          "maxItems": 300,
+          "items": { "$ref": "#/$defs/Field" },
+          "description": "Query / @RequestParam 参数列表；数组参数用 type=array + items；不支持 children"
+        },
+        "pathParams": {
+          "type": "array",
+          "maxItems": 300,
+          "items": { "$ref": "#/$defs/Field" },
+          "description": "路径参数（@PathVariable），必须与 path 中的 {name} 对应；未声明时会自动补为必填 string"
+        },
+        "body": { "$ref": "#/$defs/Body" },
+        "example": {
+          "description": "请求示例（任意 JSON，通常会写 { headers, query, body } 或直接写请求体示例）",
+          "type": ["object", "array", "string"]
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Body": {
+      "type": "object",
+      "description": "请求体定义；contentType 可写简写 json / form / multipart / text / xml",
+      "properties": {
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "application/json",
+            "application/x-www-form-urlencoded",
+            "multipart/form-data",
+            "text/plain",
+            "application/xml"
+          ],
+          "description": "请求体 Content-Type（可写简写别名；含 file 字段且未指定时为 multipart/form-data，否则含 fields 时默认 application/json）"
+        },
+        "required": { "type": "boolean", "default": false },
+        "description": { "type": "string" },
+        "fields": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/Field" },
+          "description": "请求体字段树：application/json 支持 children/items 嵌套；表单仅支持扁平 text/file；file 仅 multipart/form-data 允许"
+        },
+        "jsonSchema": {
+          "type": "object",
+          "description": "原始 JSON Schema（与 fields 二选一；仅 application/json）"
+        },
+        "example": {
+          "description": "请求体示例（对象/数组；text/plain 与 application/xml 时为字符串）",
+          "type": ["object", "array", "string", "null"]
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Response": {
+      "type": "object",
+      "description": "响应定义；未提供时默认按文档 defaults.responseWrapper（ps）处理并给出警告",
+      "properties": {
+        "wrapper": { "$ref": "#/$defs/ResponseWrapper" },
+        "isPage": { "type": "boolean", "default": false, "description": "wrapper=ps 时是否为分页响应（追加顶层 count 总数）；对应 PageResult" },
+        "successCode": { "type": "integer", "minimum": 100, "maximum": 599, "default": 200, "description": "wrapper=ps 时的成功返回码（示例平台为 200）" },
+        "description": { "type": "string", "description": "响应说明" },
+        "data": {
+          "description": "wrapper=ps 时描述 data 字段；wrapper=none 时描述整个响应体。可以是 SchemaNode 对象，或直接写成字段数组（视为 object.children）",
+          "oneOf": [
+            { "$ref": "#/$defs/SchemaNode" },
+            { "type": "array", "items": { "$ref": "#/$defs/Field" } }
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Field" },
+          "description": "wrapper=custom 时必填：完整的响应根字段列表"
+        },
+        "example": {
+          "description": "完整响应示例（通常包含 code/msg/data/count）",
+          "type": ["object", "array", "string", "null"]
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/ErrorItem" },
+          "description": "错误码说明列表（示例平台业务错误通常 code=500，用 message 区分）"
+        },
+        "headers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Field" },
+          "description": "响应头列表"
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "ErrorItem": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": ["integer", "string"], "description": "错误码，如 500 或业务错误标识" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 300, "description": "错误消息" },
+        "description": { "type": "string", "description": "触发条件/处理建议" }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "Field": {
+      "type": "object",
+      "description": "字段定义（请求参数、请求体字段、响应字段通用）。type 支持标准类型 string/integer/number/boolean/array/object/file/any，也兼容 Java 别名（String/Long/BigDecimal/Boolean/Date/LocalDateTime/List/Map/MultipartFile 等）",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "type": {
+          "type": "string",
+          "description": "规范类型：string / integer / number / boolean / array / object / file / any；也接受 String、Long、BigDecimal、Boolean、Date、LocalDateTime、List<T>、Map<K,V>、MultipartFile 等别名"
+        },
+        "format": { "type": "string", "description": "格式提示，如 date、date-time、int64、uuid" },
+        "required": { "type": "boolean", "default": false },
+        "description": { "type": "string", "maxLength": 5000 },
+        "default": { "description": "默认值（类型需与 type 兼容；可为 null）" },
+        "example": { "description": "示例值（类型需与 type 兼容；file 字段为文件名字符串）" },
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": { "type": ["string", "number", "boolean"] },
+          "description": "枚举值列表"
+        },
+        "enumDescriptions": {
+          "description": "枚举说明：字符串数组（与 enum 等长）或 { 枚举值: 说明 } 对象",
+          "oneOf": [
+            { "type": "array", "items": { "type": "string" } },
+            { "type": "object", "additionalProperties": { "type": "string" } }
+          ]
+        },
+        "dictionary": { "type": "string", "minLength": 1, "description": "引用顶层 dictionaries 中的字典名（与 enum 互斥）" },
+        "children": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/Field" },
+          "description": "type=object 时的嵌套字段；仅 JSON Body 与响应 data/fields 支持"
+        },
+        "items": {
+          "description": "type=array 时的元素定义（必填）：可写基础类型字符串，或 SchemaNode 对象",
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/$defs/SchemaNode" }
+          ]
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    },
+    "SchemaNode": {
+      "type": "object",
+      "description": "结构节点（用于 response.data 与 array.items，不含 name/required）",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "规范类型：string / integer / number / boolean / array / object / any（兼容 Java 别名）；省略时有 children 视为 object，有 items 视为 array"
+        },
+        "format": { "type": "string" },
+        "description": { "type": "string", "maxLength": 5000 },
+        "default": {},
+        "example": {},
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": { "type": ["string", "number", "boolean"] }
+        },
+        "enumDescriptions": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "string" } },
+            { "type": "object", "additionalProperties": { "type": "string" } }
+          ]
+        },
+        "dictionary": { "type": "string", "minLength": 1 },
+        "children": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/Field" }
+        },
+        "items": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/$defs/SchemaNode" }
+          ]
+        }
+      },
+      "patternProperties": { "^x-": {} },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+tmp/
+coverage/
+.nyc_output/
+*.tgz
+# 本地真实配置与待审核草稿，不要提交
+config.json
+*.local.json
+pending/
