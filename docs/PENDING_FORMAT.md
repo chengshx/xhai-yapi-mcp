@@ -106,7 +106,7 @@
 | `path` | string | 规范化后的接口路径（`{id}` 形式） |
 | `category` | string | 分类名 |
 | `action` | string | `create`（YApi 中不存在，将新增）/ `update`（存在且内容有差异）/ `unchanged`（存在且按 merge 语义无差异，apply 时跳过） |
-| `changes` | string[] | 中文变更摘要（`update` 时最多 8 条，超出追加 `…等共 N 项变更`；`create` / `unchanged` 为空数组）。示例：`标题变更：「旧」→「新」`、`详细描述 / 响应与示例文档（markdown）变更`、`前端 TS 片段变更` / `前端 TS 片段变更（新增）` / `前端 TS 片段变更（移除）`（仅 `frontend` 小节变化时单独报告，不混入通用 markdown 变更）、`接口状态变更：undone → done`、`所属分类变更：「A」→「B」`、`标签变更：[a] → [b]`、`请求头变更`、`Query 参数变更`、`路径参数变更`、`请求体类型变更：json → form`、`请求体 JSON Schema 变更`、`表单 / 文件上传字段变更`、`响应 Schema 变更`、`响应体类型变更` |
+| `changes` | string[] | 中文变更摘要（`update` 时最多 8 条，超出追加 `…等共 N 项变更`；`create` / `unchanged` 为空数组）。示例：`标题变更：「旧」→「新」`、`备注 HTML（desc）修正（与 markdown 不一致）`（旧接口 desc 与其旧 markdown 的 HTML 渲染不一致时触发；apply 会把 desc 修正为 HTML 并同步 markdown）、`详细描述 / 响应与示例文档（markdown）变更`、`前端 TS 片段变更` / `前端 TS 片段变更（新增）` / `前端 TS 片段变更（移除）`（仅 `frontend` 小节变化时单独报告，不混入通用 markdown 变更）、`接口状态变更：undone → done`、`所属分类变更：「A」→「B」`、`标签变更：[a] → [b]`、`请求头变更`、`Query 参数变更`、`路径参数变更`、`请求体类型变更：json → form`、`请求体 JSON Schema 变更`、`表单 / 文件上传字段变更`、`响应 Schema 变更`、`响应体类型变更` |
 | `existingId` | number \| null | 匹配到的 YApi 接口 `_id`（`create` 为 `null`） |
 | `existingPath` | string | 匹配到的 YApi 接口原始 path（例如 `:id` 写法；`create` 为空字符串）。apply 更新时若规范化后与文档 path 一致，会沿用该原始 path 调 `/api/interface/save` |
 

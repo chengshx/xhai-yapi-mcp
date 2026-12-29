@@ -1,6 +1,6 @@
 # xhai-yapi-mcp
 
-示例平台接口文档 → YApi 同步 MCP 服务与 CLI（v0.2.0）：校验/规范化「示例平台接口文档 JSON」（含可选的前端 TS 调用片段 `frontend`），与 YApi 现有接口做 diff 生成待审核草稿，按 merge 模式写入 YApi（**只新增/更新文档中出现的接口，绝不删除其他已有接口**），并提供只读查询。
+示例平台接口文档 → YApi 同步 MCP 服务与 CLI（v0.2.1）：校验/规范化「示例平台接口文档 JSON」（含可选的前端 TS 调用片段 `frontend`），与 YApi 现有接口做 diff 生成待审核草稿，按 merge 模式写入 YApi（**只新增/更新文档中出现的接口，绝不删除其他已有接口**），并提供只读查询。
 
 > **作者 / Creator：程少（xhai）** · License: MIT · **零第三方依赖** · Node.js ≥ 18
 > 目标部署环境：内网离线 YApi 1.12.x（示例 mock 地址 `http://yapi.mock.test:3000`）。接口契约按 YApi v1.12.0 源码逐项核实（见下文「YApi 1.12 契约核实」），并通过本地 mock YApi 服务完成验证（见「Mock YApi 验证结果」）；仓库内**不包含任何真实账号、Token、密码或内网凭据**。
@@ -15,6 +15,17 @@
 - **校验失败不联网**：文档校验失败时不会访问 YApi、不会生成待审核草稿、不会写入 YApi。
 - **只读查询失败不崩溃**：无凭据 / token 无效 / 网络不可达 / 响应超时 / 响应超过大小上限（默认 2MB）时返回中文可操作错误，MCP 服务继续可用。
 - **验证环境提示**：仓库自动化测试与本地验证均基于内置 mock YApi 服务（按 YApi 1.12 源码契约实现其行为），**不会访问任何真实 YApi 服务，也不携带任何真实凭据**；覆盖范围详见「Mock YApi 验证结果」。尚未覆盖的场景（`import_data(type=swagger)`、`40033` 无权限、LDAP/SSO、HTTPS 自签、并发 apply 等）见「尚未覆盖的场景」。
+
+## v0.2.1 更新（备注 `desc`/`markdown` 一致性修复）
+
+- **问题**：YApi 1.12.0 预览页「备注」用 `dangerouslySetInnerHTML` 渲染 `desc`（HTML），编辑页「备注」绑定 `markdown || desc` 并在保存时写 `desc = editor.getHtml()`、`markdown = editor.getMarkdown()`。v0.2.0 及之前把 `desc` 设为纯文本 `summary`、`markdown` 设为完整 Markdown，导致**预览只显示 summary、编辑页显示完整 Markdown**，两者不一致。
+- **修复**：
+  - `markdown` 保持完整备注 Markdown；新增零依赖安全渲染器 `src/markdown-html.mjs`（`renderMarkdownToHtml`），**`desc` = 最终 `markdown` 渲染出的 HTML**（等价 `editor.getHtml()`），预览与编辑表达同一份内容。
+  - 渲染器支持：标题 h1-h6、段落/换行、加粗/斜体/删除线/行内代码、链接（拒绝 `javascript:`/`vbscript:`/`data:`/`file:` 等危险协议、属性转义）、引用、有序/无序列表（含嵌套）、围栏代码块（`<pre><code class="language-ts">`，支持长围栏/波浪线）、GFM 表格（`\|` 转义与对齐）、水平线；所有文本/代码/表格/属性中的 HTML 特殊字符均转义，原始 HTML 不透传。
+  - `summary` 纳入 `markdown` 开头：`summary` 非空且未被 `description` 包含时，在 markdown 最前面加 `**摘要：** <summary>`（多行折叠为空格）；若 `description` 已包含同一摘要则不重复；YApi 无独立 summary 字段，信息不丢失。
+  - `diff`/幂等：以 `markdown` 为准，`desc` 属派生字段。旧接口 `desc` 与其旧 `markdown` 渲染一致时，仅 markdown 变化不额外误报；旧接口 `desc` 与旧 markdown 渲染不一致（如旧版 `desc=summary` 纯文本）时，`changes` 增加 `备注 HTML（desc）修正（与 markdown 不一致）` 并触发 `update`，apply 修正 `desc` 为 HTML、`markdown` 纳入摘要，再次 preview 为 `unchanged`。
+- 体积：示例接口 markdown 3064 字符 → desc HTML 4540 字符；接近上限 frontend 片段 markdown 45362 字符 → desc 68867 字符，整个 `/api/interface/save` JSON payload 约 160KB，仍远低于 YApi 2MB 请求上限（详见「限制与已知边界」）。
+- 版本号升至 `0.2.1`，测试增至 99 个并全部通过；已同步的历史接口重新 `preview → apply` 一次即可自动修正 `desc`（无需手工改 YApi）。
 
 ## v0.2.0 更新（前端 TS 调用片段 `frontend`）
 
@@ -31,9 +42,10 @@
 - **修复新增接口 `saved[].id` 回填**：`/api/interface/save` 在新增时返回 `data: []`（新增前 `getByPath` 的空结果，不含新接口 `_id`）；v0.1.1 在写入完成后对缺失的 ID 通过一次 `list_menu` 回填 `applyResult.saved[].id`（更新接口仍直接取 `save` 返回数组中的 `_id`）。
 - 版本号升至 `0.1.1`，测试增至 82 个并全部通过；相关行为已纳入本地 mock 服务与自动化测试。
 
-## 功能特性（v0.2.0）
+## 功能特性（v0.2.1）
 
 - **示例平台接口文档格式**：[`docs/PS_API_DOC_FORMAT.md`](docs/PS_API_DOC_FORMAT.md) + JSON Schema [`schema/ps-api-doc.schema.json`](schema/ps-api-doc.schema.json) + 基于 mock 接口的样例 [`examples/ps-api-doc.example.json`](examples/ps-api-doc.example.json)（6 个接口，其中第一个接口带 `frontend` 前端 TS 服务函数与类型定义片段）。
+- **备注一致性（v0.2.1）**：`markdown` 为完整备注 Markdown（含 `summary` 摘要行），`desc` 由零依赖安全渲染器 `renderMarkdownToHtml(markdown)` 生成的 HTML，YApi 预览页与编辑页备注内容一致；历史 `desc=纯文本 summary` 接口可被 diff 识别并修正。
 - **前端调用片段（`frontend`，v0.2.0）**：接口级可选对象，记录前端仓库/文件、TS 接口服务函数 `serviceCode`、TS 请求/响应类型定义 `typesCode`、说明 `notes`；校验严格（结构/类型/长度/未知字段），转换时渲染进 YApi `markdown` 的「前端调用片段（TypeScript）」小节，diff 单独报告「前端 TS 片段变更」。
 - **文档校验与规范化**：`yapi_validate_docs` / `validate` — 零依赖手写校验器（中文错误路径、错误/告警、统计、规范化结果），支持单接口对象、接口数组、完整文档对象、`{ docs: [...] }` 包裹对象；支持 Java 类型别名、字典展开、`children/items` 嵌套、query/path/header/JSON/form/multipart/文本请求体、示例平台统一响应包装（`code/msg/data`、分页 `count`）、自定义/无包装、错误码、`frontend` 前端 TS 片段等。
 - **Diff + 待审核草稿**：`yapi_preview_sync` / `preview` — 读取 YApi 现有接口（token 或登录 Cookie），生成 `create / update / unchanged` 与中文 `changes`；草稿原子写入 `pendingDir/<id>.json`（契约见 [`docs/PENDING_FORMAT.md`](docs/PENDING_FORMAT.md)），**不写 YApi**。无法对比（无凭据 / token 无效 / 网络不可达）时仍生成草稿并标注 `diffAvailable: false` 与原因。
@@ -280,6 +292,7 @@ node bin/cli.mjs project-info --json
 
 - 顶层支持：完整文档对象 / 单接口对象 / 接口数组 / `{ docs: [...] }` 包裹对象。
 - 接口：`title`、`method`、`path`（必填）；`category`、`summary`、`description`（Markdown）、`notes`、`status`（`designing/developing/testing/released/deprecated`，默认 `developing`）、`deprecated`、`tags`、`author`、`operationId`（可选）。
+- 备注（v0.2.1）：`summary` 非空且未被 `description` 包含时写入 markdown 开头 `**摘要：** <summary>`（多行折叠为空格；已包含则不重复）；`description`、参数/响应表格、示例、错误码、`frontend`、`notes` 共同组成 `markdown`；同步时 **`desc` = `renderMarkdownToHtml(markdown)`**（HTML，预览页备注用），`markdown` 为 Markdown 全文（编辑页备注用），两者内容一致。
 - 请求：`request.headers / query / pathParams / body / example`。`body.contentType` 支持 `application/json`、`application/x-www-form-urlencoded`、`multipart/form-data`、`text/plain`、`application/xml`（可写 `json`/`form`/`multipart`/`text`/`xml` 简写）。JSON body 支持任意 `children/items` 嵌套；表单/文件上传为扁平 `fields`（`type: "file"` 仅 multipart）。
 - 字段：`name`、`type`（`string/integer/number/boolean/array/object/file/any`，兼容 `String/Long/BigDecimal/Boolean/Date/LocalDateTime/List<T>/Map<K,V>/MultipartFile` 等 Java 别名）、`required`、`description`、`default`、`example`、`enum`、`enumDescriptions`、`dictionary`（引用顶层 `dictionaries`）、`children`、`items`、`format`。
 - 响应：`response.wrapper` 默认 `ps` → 示例平台 `{ code, msg, data }`，成功 `code=200`，`isPage: true` 时自动追加顶层 `count`；`none` 表示无包装；`custom` 用 `fields` 自定义根结构。可用 `data` 字段树、`jsonSchema`、`example`、`errors`、`headers`。
@@ -353,6 +366,7 @@ node bin/cli.mjs project-info --json
   - `req_body_type` 模型枚举：`form / json / text / file / raw`；`res_body_type`：`json / text / xml / raw / json-schema`。
   - `handleHeaders`：`req_body_type=form` 时要求 `req_body_form` 与 `req_headers` 都是数组（否则服务端抛错），并自动补/改 `req_headers` 中的 `Content-Type`（含 `file` 字段 → `multipart/form-data`，否则 `application/x-www-form-urlencoded`）；`req_body_type=json` 时自动补/改 `Content-Type: application/json`。本工具始终发送 `req_headers` 数组，不手写 `Content-Type`。
   - `res_body` `merge=good`：当 `params.res_body_is_json_schema && params.dataSync === 'good'` 时，`res_body` 替换为 `mergeJsonSchema(旧, 新)`（见上「Merge 语义」）。
+  - **备注字段（v0.2.1 核实）**：YApi 预览页（`client/containers/Project/Interface/InterfaceList/View.js`）用 `dangerouslySetInnerHTML` 渲染 `desc`（HTML）；编辑页（`InterfaceEditForm.js`）「备注」绑定 `markdown || desc`，保存时 `desc = editor.getHtml()`、`markdown = editor.getMarkdown()`。因此本工具写入 `desc = renderMarkdownToHtml(markdown)`、`markdown = 完整备注 Markdown`（含摘要行），保证预览与编辑一致；`desc` 与 `markdown` 均为 string 字段，无单独长度校验。
   - `req_body_is_json_schema` / `res_body_is_json_schema` 在 `schemaMap` 中声明为 string 且 ajv `coerceTypes: true`，最终由 Mongoose 落库为 Boolean。**YApi 1.12.0 行为（mock 已覆盖）**：传布尔 `true`/`false` 均正确落库为 `true`/`false`（`false` 经 ajv 转 `"false"` 后被 Mongoose 正确转换为 `false`）；**传空字符串 `""` 会触发 CastError，返回 `errcode 40011 / "服务器出错..."`**。v0.1.1 起转换器统一传布尔 `true` / `false`。
   - 成功响应：更新时 `data` 为 `getByPath` 数组（`[{ _id, res_body }]`，含已有接口 `_id`）；**新增时 `data` 为新增前 `getByPath` 的空数组 `[]`**（YApi 1.12.0 行为，mock 已覆盖，不含新接口 `_id`）。本工具对缺失的 `saved[].id` 在写入完成后通过一次 `GET /api/interface/list_menu` 按 `method + 规范化 path` 回填；`errmsg` 成功默认“成功！”。
   - `status` 落库为 `done`/`undone`；`handleHeaders` 自动补充的 `Content-Type` 项会带默认 `required: "1"`（mock 行为，diff 比较时若目标未显式定义 `Content-Type` 会忽略自动补充项）。
@@ -379,7 +393,8 @@ node bin/cli.mjs project-info --json
 - YApi 1.12.0 中接口 `markdown` 为 Mongoose `String`（`server/models/interface.js`），控制器 `schemaMap` 中为 `'string'`，**没有单独的长度校验**；实际存储受 MongoDB BSON 文档 16MB 上限约束。
 - YApi 使用 `koa-body`（`server/app.js:30`）：`koaBody({ strict: false, multipart: true, jsonLimit: '2mb', formLimit: '1mb', textLimit: '1mb' })`。本工具调用 `/api/interface/save` 为 `application/json`，因此**单个接口请求体（payload JSON）上限约 2MB**（超过会被服务端拒绝；`import_data` 表单编码为 1MB）。
 - `frontend` 单接口上限：`serviceCode` ≤ 20000 字符 + `typesCode` ≤ 20000 字符 + `notes` ≤ 5000 字符 + 仓库/路径/标题等，渲染后该小节约 ≤ 46KB 字符（纯中文 UTF-8 约 ≤ 140KB）；因此 frontend 片段不会触达 2MB 限制。
-- 仍需注意：整个文档输入上限为 2MB（校验器）；若单接口同时包含超大 `description`（≤100000）、`jsonSchema`（≤200000）、`example`（未单独限制，占文档 2MB 预算）等，理论上叠加后可能接近 YApi 的 2MB JSON 请求体上限；YApi 页面渲染超大 markdown 也会变慢。建议按需精简示例，单接口 markdown 保持在几十 KB 级。
+- `desc` 为 `markdown` 的 HTML 渲染（v0.2.1）：`/api/interface/save` 同时携带 `markdown` 与 `desc`，整体约为 markdown 的 2.2~2.6 倍字符；实测示例接口 markdown 3064 字符 → desc 4540 字符（payload 约 12KB）；接近上限的 frontend 片段（service 19xxx + types 19xxx + notes 5000）markdown 45362 字符 → desc 68867 字符，整个 JSON payload 约 160KB，仍远低于 YApi 2MB 限制。HTML 转义最多把 `<`/`&` 扩为 `&lt;`/`&amp;`（约 4~5 倍），极端全符号内容仍需留意 2MB 上限。
+- 仍需注意：整个文档输入上限为 2MB（校验器）；若单接口同时包含超大 `description`（≤100000）、`jsonSchema`（≤200000）、`example`（未单独限制，占文档 2MB 预算）等，叠加 `desc` HTML 后可能接近 YApi 的 2MB JSON 请求体上限；YApi 页面渲染超大 markdown/HTML 也会变慢。建议按需精简示例，单接口 markdown 保持在几十 KB 级。
 
 ## Mock YApi 验证结果（2026-12-29）
 
@@ -420,6 +435,13 @@ node bin/cli.mjs project-info --json
   - v1（service + types + notes）→ apply 创建成功；接口 `markdown` 含 `### 前端调用片段（TypeScript）`、前端仓库路径、`serviceFile`/`typesFile`、TS 服务函数与类型定义、中文 `notes`，无 `\r`；重复 `preview` 为 1 `unchanged`。
   - v2（仅改 `frontend.serviceCode`，追加一行注释）→ `preview` 为 `updatedCount: 1`，`changes` 精确为 `["前端 TS 片段变更"]`（未混入通用 markdown 变更）；apply 后 mock 中 `markdown` 含新注释；重复 `preview` 为 1 `unchanged`。
   - 单元测试同时覆盖 `frontend` 长度上限校验（`serviceCode`/`typesCode` ≤ 20000 字符等）、围栏转义与仅修改/新增/移除 `frontend` 的 diff 标签。
+
+**v0.2.1 备注 `desc`/`markdown` 一致性验证（mock）**
+
+- **渲染器单测**（`tests/markdown-html.test.mjs`，9 个测试）：覆盖 h1-h6、段落/换行、加粗/斜体/删除线、行内代码（含反引号与 HTML 转义）、链接（正常/相对地址、标题属性、危险协议拦截）、引用、有序/无序/嵌套列表、围栏代码块（`ts` 语言 class、长围栏/波浪线、换行与转义）、GFM 表格（对齐/`\|` 转义/行内格式/列补齐与截断）、水平线、原始 HTML/脚本转义、字面 `<br>`、中文、空/边界输入、~45KB 大代码块体积可控。
+- **summary 与 desc**：`markdown` 开头写入 `**摘要：** <summary>`（`description` 已包含时不重复；多行折叠空格）；每个示例接口 `payload.desc === renderMarkdownToHtml(payload.markdown)`，包含 `<p><strong>摘要：</strong> …`、`<h3>基本信息</h3>`、`<table>`、`<pre><code class="language-ts">`、`<h3>前端调用片段（TypeScript）</h3>` 等；无 `<script>` 等未转义标签。
+- **大 frontend 片段体积**：接近上限的 service/types/notes 生成 markdown 45362 字符、desc HTML 68867 字符、整个 payload 约 160KB，低于 YApi 2MB JSON 请求体上限。
+- **幂等/历史修复**：全新 apply 后重复 preview 全部 `unchanged`；旧版 `desc=summary 纯文本` + 旧 markdown 接口 preview 识别为 `update`（changes 含 `备注 HTML（desc）修正（与 markdown 不一致）` 与 markdown 变更），apply 后 `desc === renderMarkdownToHtml(markdown)`、`markdown` 以 `**摘要：**` 开头，重复 preview `unchanged`；仅 `desc` 与 markdown 渲染不符（markdown 已一致）时 `changes` 精确为 `["备注 HTML（desc）修正（与 markdown 不一致）"]` 并修复；仅改 summary 时报告普通 markdown 变更，不出现旧「接口简述（desc）变更」或 desc 修正误报；frontend 变更的精确 changes 断言保持通过。
 
 **尚未覆盖的场景**
 

@@ -65,8 +65,8 @@
 | `path` | string | **是** | 以 `/` 开头，≤300 字符；不允许 `?`、`#`、空格、中文；仅允许 `A-Z a-z 0-9 - _ / : . ! { } =`；路径参数写 `{name}`（`/a/:id` 会规范化为 `/a/{id}`） | `path` |
 | `operationId` | string | 否 | 可选唯一标识，文档内不可重复 | 仅用于文档（不写入 YApi） |
 | `category` | string | 否 | 分类名，默认取 `defaults.category`；YApi 中不存在时同步会自动创建 | 解析为 `catid`（见 5.2） |
-| `summary` | string | 否 | 简短描述（≤200 字符） | `desc` |
-| `description` | string | 否 | 详细描述，支持 Markdown（≤100000 字符） | 写入 `markdown` 开头 |
+| `summary` | string | 否 | 简短描述（≤200 字符） | 纳入 `markdown` 开头（`**摘要：** <summary>`；若 `description` 已包含则不重复）。YApi 无独立 summary 字段 |
+| `description` | string | 否 | 详细描述，支持 Markdown（≤100000 字符） | 写入 `markdown` 开头（摘要行之后） |
 | `notes` | string | 否 | 备注（≤20000 字符） | 追加到 `markdown` 的「备注」章节 |
 | `status` | string | 否 | `designing`（设计中，默认）/ `developing`（开发中）/ `testing`（测试中）/ `released`（已发布）/ `deprecated`（已废弃） | `released` → `done`，其余 → `undone`；`deprecated` 在 markdown 顶部标注 |
 | `deprecated` | boolean | 否 | `true` 等价于 `status: "deprecated"`；与显式 `status` 冲突时告警并按废弃处理 | 同上 |
@@ -351,8 +351,10 @@ export interface ApiResult<T> {
 | `method` | `method` | 大写；YApi `add/up` 要求 |
 | `path` | `path` | 规范化后路径；若 diff 命中的已有接口在 YApi 中是 `:id` 写法，更新时沿用原 path（避免 save 按精确 path 误判为新增） |
 | `category` | `catid` | 见 5.2 |
-| `summary` / `description` 首行 | `desc` | YApi 简短描述 |
-| `description` + `notes` + 自动生成章节 | `markdown` | 自动生成：基本信息、请求头/路径参数/Query/请求体字段表、响应说明与 data 字段表、响应示例、错误码、请求示例、备注 |
+| `summary` | （纳入 `markdown` 开头） | YApi 无独立 summary 字段：`summary` 非空且未被 `description` 包含时，在 markdown 最开头写入 `**摘要：** <summary>`（多行折叠为空格）；`description` 已包含该摘要时不重复添加，避免信息丢失与重复 |
+| `description` | `markdown` 开头 | 位于摘要行之后（若存在） |
+| `description` + `notes` + 自动生成章节 | `markdown` | YApi **编辑页「备注」**绑定的 Markdown 全文；自动生成：基本信息、请求头/路径参数/Query/请求体字段表、响应说明与 data 字段表、响应示例、错误码、请求示例、前端 TS 片段、备注 |
+| 最终 `markdown` | `desc` | **`desc` = 最终 `markdown` 的 HTML 渲染**（`src/markdown-html.mjs` 安全转义，等价 YApi 编辑器 `editor.getHtml()`），供 YApi **预览页「备注」**用 `dangerouslySetInnerHTML` 渲染；与 `markdown` 表达同一份备注内容，预览与编辑一致 |
 | `status` | `status` | `released` → `done`；其余 → `undone` |
 | `tags` | `tag` | 字符串数组 |
 | `request.headers` | `req_headers[]` | `{ name, value, example, desc, required: "1"\|"0" }`；`value`/`example` 来自字段 example/default；`desc` 自动附加类型、默认值、枚举说明 |
@@ -372,6 +374,14 @@ export interface ApiResult<T> {
 | `note`（来自请求参数） | `message` | `xhai-yapi-mcp 同步：<note>`，作为 YApi 更新日志说明 |
 
 > **`req_body_is_json_schema` / `res_body_is_json_schema` 的写法（按 YApi 1.12.0 契约，mock 已覆盖）**：这两个字段在 YApi `schemaMap` 中声明为 string（ajv `coerceTypes: true`），最终由 Mongoose 落库为 Boolean。转换器发送布尔 `true` / `false`：`true` 经 ajv 变为 `"true"` 后由 Mongoose 正确落库为 `true`；`false` 经 ajv 变为 `"false"` 后由 Mongoose 正确落库为 `false`。**不能传空字符串 `""`**——YApi 1.12.0 会因 Boolean 转换异常返回 `errcode 40011 / errmsg "服务器出错..."`（v0.1.1 已修复并通过 mock 验证）。
+
+> **备注一致性（`desc` 与 `markdown`，v0.2.1 修复）**：YApi 1.12.0 源码中，预览页（`client/containers/Project/Interface/InterfaceList/View.js`）的「备注」用 `dangerouslySetInnerHTML` 渲染 `desc`（HTML），编辑页（`InterfaceEditForm.js`）的「备注」绑定 `markdown || desc`，保存时写 `desc = editor.getHtml()`、`markdown = editor.getMarkdown()`。旧版把 `desc` 设为纯文本 `summary`、`markdown` 设为完整 Markdown，导致预览只显示 summary、编辑却显示完整 Markdown（两者不一致）。现约定：**`markdown` 是完整的备注 Markdown；`desc` 是同一份 `markdown` 渲染出的 HTML**（包含摘要、基本信息、参数/响应表格、代码块、前端 TS 片段等所有章节）。HTML 渲染规则：
+>
+> - 支持标题 h1-h6、段落/换行（段落内 `\n` → `<br>`）、加粗（`**x**`/`__x__`）、斜体（`*x*`/`_x_`，不误伤 `snake_case`）、删除线（`~~x~~`）、行内代码（`` `x` ``/```` ``x`` ````；内部 HTML 转义）、链接（`[text](url)`，仅允许安全地址，拒绝 `javascript:`/`vbscript:`/`data:`/`file:`，属性值转义）、引用（`>`）、有序/无序列表（含缩进嵌套）、围栏代码块（```` ```ts ````/`~~~` 等 → `<pre><code class="language-ts">`，保留换行并转义）、GFM 表格（含 `\|` 转义与 `:---`/`:---:`/`---:` 对齐 → `<table><thead>...<tbody>...`）、水平线（`---`/`***`/`___`）。
+> - 所有文本、表格单元格、代码块、链接属性中的 `& < > " '` 均做 HTML 转义；原始 HTML 标签不透传执行（仅把 markdown 表格单元格中由本工具生成的显式字面 `<br>` 还原为换行）。
+> - 体积：`desc` 约为 `markdown` 的 1.1~1.6 倍（示例接口 markdown 3064 字符 → desc 4540 字符；接近上限的 frontend 片段 markdown 45362 字符 → desc 68867 字符，整个 `/api/interface/save` payload 约 160KB，远低于 YApi 2MB JSON 请求体上限）。
+
+> **diff 与历史接口修复（v0.2.1）**：`desc` 是派生字段，diff 以 `markdown` 为准——旧接口的 `desc` 若与其旧 `markdown` 的 HTML 渲染一致，仅 `markdown` 变化时只报告 markdown/前端片段变更，不额外误报 desc；若旧接口 `desc` 与其旧 `markdown` 渲染结果不一致（如旧版把 `desc` 写成纯文本 summary），则 `changes` 报告 `备注 HTML（desc）修正（与 markdown 不一致）` 并触发 `update`，apply 时同时写入修正后的 HTML `desc` 与 `markdown`，再次 preview 即为 `unchanged`。**已由旧版本同步过的接口重新 `preview → apply` 一次即可完成修复**（若旧 markdown 缺少摘要行，还会同时报告 `详细描述 / 响应与示例文档（markdown）变更`）。
 
 ### 5.2 分类处理（分类不存在时）
 
@@ -402,17 +412,19 @@ YApi `/api/interface/save` 按 `project_id + path + method` 精确查找已有�
 - 从不调用任何删除/清空接口（`/api/interface/del`、`/api/interface/upIndex` 等）；
 - 未出现在本次文档中的已有接口（包括人工在 YApi 维护的接口）、其他分类保持原样；
 - 重复同步幂等：
-  - 相同文档再次 preview：diff 全部为 `unchanged`（`good` 模式按 `mergeJsonSchema(旧, 新) == 旧` 判断是否变化）；
+  - 相同文档再次 preview：diff 全部为 `unchanged`（`good` 模式按 `mergeJsonSchema(旧, 新) == 旧` 判断是否变化；`desc` 按是否等于旧 `markdown` 的 HTML 渲染判断一致性，不因派生变化误报）；
   - 对 `unchanged` 接口 apply 时直接跳过，不发送写请求；
   - 已 `applied` 的待审核草稿再次 apply 直接返回已有结果，不重复写；
-  - 上次部分失败后重试：已成功的接口由 `save` 幂等覆盖，旧的失败项重试。
+  - 上次部分失败后重试：已成功的接口由 `save` 幂等覆盖，旧的失败项重试；
+  - 旧版已同步接口（`desc` 为纯文本 summary）重新 preview 会识别为 update（含 `备注 HTML（desc）修正（与 markdown 不一致）`），apply 后 `desc` 修正为 HTML、`markdown` 纳入摘要行，再次 preview 为 `unchanged`。
 
 **已知边界**（详细见 README「限制」）：
 
 - 文档删除某个请求体时（旧文档有 JSON body，新文档不写 `body`），转换器不发送 `req_body_*`，YApi 会保留旧请求体字段——不会被清空；
 - `merge=good` 对响应 Schema 的合并是 YApi 自身算法，不保留新 schema 中已删除的旧字段（与字面“智能合并”略有差异），若需完全确定请用 `merge`；
 - 修改接口的 `path`/`method` 会新建一条接口而不是重命名旧接口（匹配按 path+method）；
-- `frontend` 片段渲染在 `markdown` 中（YApi 没有独立的前端代码字段），YApi 页面显示 markdown 时即可看到；离开 xhai-yapi-mcp 单独在 YApi 页面修改了前端小节导致格式变化时，下次 preview 可能将 `markdown` 识别为变更（仍属于同一 `update`）。
+- `frontend` 片段渲染在 `markdown` 中（YApi 没有独立的前端代码字段），YApi 页面显示 markdown 时即可看到；离开 xhai-yapi-mcp 单独在 YApi 页面修改了前端小节导致格式变化时，下次 preview 可能将 `markdown` 识别为变更（仍属于同一 `update`）；
+- 若在 YApi 页面手工编辑并保存备注，YApi 会用其富文本编辑器重新生成 `desc`/`markdown`，格式可能与 `xhai-yapi-mcp` 的渲染不完全一致；下次 preview 会按文档重新同步并修正 `desc`/`markdown`（diff 以 markdown 为准，desc 不一致时报告 `备注 HTML（desc）修正（与 markdown 不一致）`）。
 
 ### 5.4 Swagger 2.0 导出（备用）
 
@@ -449,6 +461,7 @@ YApi `/api/interface/save` 按 `project_id + path + method` 精确查找已有�
    - 保留 YApi 中人工维护、未出现在本次文档中的接口——同步不会删除它们；
    - 修改已有接口时建议先看 preview 返回的 `changes` 摘要，确认只改动了预期字段。
 9. **前端调用片段（可选）**：从 `mock-web` / `mock-app` 的 service 文件与 types/domain 文件摘取该接口对应的 TS 调用代码与请求/响应类型，写入 `frontend.serviceCode` / `frontend.typesCode`（可只写其一），并填写 `repo`、`serviceFile`、`typesFile`、`notes`；改前端调用方式时只需更新 `frontend` 后重新 `preview`，diff 会单独提示「前端 TS 片段变更」；代码含敏感信息（内网地址、真实 token、人名）时先脱敏。
+10. **摘要（summary）与备注**：`summary` 是简短摘要（≤200 字符），会写入 YApi 备注 markdown 开头的 `**摘要：** ...` 行（`description` 已包含时不重复）；YApi 的 `desc`（预览页 HTML）与 `markdown`（编辑页 Markdown）由工具自动生成并保持一致，无需手写 HTML；修改摘要/详细描述后重新 `preview` 即可（旧版本同步过、`desc` 为纯文本的接口，重新 `preview → apply` 一次即自动修正为 HTML）。
 
 ---
 
